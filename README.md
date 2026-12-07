@@ -53,4 +53,67 @@ if errorlevel 1 (
 
 echo.
 echo === [3/4] Установка библиотек Python ===
-set "PY_BIN=C:\Program Files\Python
+set "PY_BIN=C:\Program Files\Python310\python.exe"
+if not exist "%PY_BIN%" (
+    echo [ОШИБКА] Не найден установленный Python по пути: %PY_BIN%
+    goto :ERROR
+)
+
+"%PY_BIN%" -m pip install --upgrade pip
+"%PY_BIN%" -m pip install numpy pandas scikit-learn matplotlib seaborn tqdm catboost xgboost lightgbm ipykernel
+if errorlevel 1 (
+    echo [ОШИБКА] Не удалось установить одну или несколько библиотек Python.
+    goto :ERROR
+)
+
+echo.
+echo === [4/4] Установка расширений VS Code ===
+set "CODE_BIN=%LOCALAPPDATA%\Programs\Microsoft VS Code\bin\code.cmd"
+if not exist "%CODE_BIN%" (
+    echo [ОШИБКА] Не найден исполняемый файл VS Code по пути: %CODE_BIN%
+    goto :ERROR
+)
+
+for %%E in (
+    ms-python.python
+    ms-python.vscode-pylance
+    KevinRose.vsc-python-indent
+    ms-toolsai.jupyter
+    ms-toolsai.jupyter-keymap
+    ms-toolsai.jupyter-renderers
+    ms-toolsai.vscode-jupyter-slideshow
+    ms-toolsai.vscode-jupyter-cell-tags
+    MS-CEINTL.vscode-language-pack-ru
+    ms-vscode.hexeditor
+) do (
+    echo Установка расширения: %%E
+    call "%CODE_BIN%" --install-extension %%E --force
+    if errorlevel 1 (
+        echo [ОШИБКА] Не удалось установить расширение %%E
+        goto :ERROR
+    )
+)
+
+echo.
+echo === ПРОВЕРКА УСТАНОВКИ ===
+"%PY_BIN%" --version
+"%PY_BIN%" -c "import numpy, pandas, sklearn, matplotlib, seaborn, tqdm; print('Блок 1 библиотек: OK')"
+if errorlevel 1 goto :ERROR
+"%PY_BIN%" -c "import catboost, xgboost, lightgbm, ipykernel; print('Блок 2 библиотек: OK')"
+if errorlevel 1 goto :ERROR
+
+echo.
+echo ========================================================
+echo УСТАНОВКА УСПЕШНО ЗАВЕРШЕНА!
+echo ========================================================
+pause
+exit /b 0
+
+:ERROR
+echo.
+echo ========================================================
+echo ВЫПОЛНЕНИЕ ПРЕРВАНО ИЗ-ЗА ОШИБКИ (см. сообщение выше).
+echo Окно не закрыто специально, чтобы вы могли прочитать причину.
+echo ========================================================
+pause
+exit /b 1
