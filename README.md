@@ -1,89 +1,41 @@
-# Настройка директории для временных файлов
-$TempDir = "$env:TEMP\VSOSH_Setup"
-New-Item -ItemType Directory -Force -Path $TempDir | Out-Null
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+@echo off
+title Установка ПО для ВсОШ (ИИ)
 
-Write-Host "=== 1. Скачивание дистрибутивов ===" -ForegroundColor Cyan
+echo [1/4] Подготовка папки и скачивание дистрибутивов...
+mkdir "%TEMP%\VSOSH" 2>nul
+cd /d "%TEMP%\VSOSH"
 
-# Ссылки на официальные установщики (x64)
-$PythonUrl = "https://www.python.org/ftp/python/3.10.11/python-3.10.11-amd64.exe"
-$VSCodeUrl = "https://code.visualstudio.com/sha/download?build=stable&os=win32-x64-user"
-# Актуальный стабильный релиз LibreOffice (при необходимости можно обновить версию в ссылке)
-$LibreOfficeUrl = "https://download.documentfoundation.org/libreoffice/stable/24.8.4/win/x86_64/LibreOffice_24.8.4_Win_x86-64.msi"
+curl -L -o python310.exe "https://www.python.org/ftp/python/3.10.11/python-3.10.11-amd64.exe"
+curl -L -o vscode.exe "https://code.visualstudio.com/sha/download?build=stable&os=win32-x64-user"
+curl -L -o libreoffice.msi "https://download.documentfoundation.org/libreoffice/stable/24.8.4/win/x86_64/LibreOffice_24.8.4_Win_x86-64.msi"
 
-$PythonExe = "$TempDir\python-3.10.11-amd64.exe"
-$VSCodeExe = "$TempDir\VSCodeUserSetup-x64.exe"
-$LibreOfficeMsi = "$TempDir\LibreOffice.msi"
+echo [2/4] Установка Python 3.10, VS Code и LibreOffice...
+start /wait "" python310.exe /quiet InstallAllUsers=1 PrependPath=1 Include_test=0
+start /wait "" vscode.exe /VERYSILENT /NORESTART /MERGETASKS=!runcode,addcontextmenufiles,addcontextmenufolders,associatewithfiles,addtopath
+start /wait "" msiexec.exe /i libreoffice.msi /qn /norestart
 
-Write-Host "Скачивание Python 3.10.11..."
-Invoke-WebRequest -Uri $PythonUrl -OutFile $PythonExe
+echo [3/4] Установка библиотек Python...
+"C:\Program Files\Python310\python.exe" -m pip install --upgrade pip
+"C:\Program Files\Python310\python.exe" -m pip install numpy pandas scikit-learn matplotlib seaborn tqdm catboost xgboost lightgbm ipykernel
 
-Write-Host "Скачивание Visual Studio Code (User Installer)..."
-Invoke-WebRequest -Uri $VSCodeUrl -OutFile $VSCodeExe
+echo [4/4] Установка расширений VS Code...
+set "CODE_BIN=%LOCALAPPDATA%\Programs\Microsoft VS Code\bin\code.cmd"
+call "%CODE_BIN%" --install-extension ms-python.python --force
+call "%CODE_BIN%" --install-extension ms-python.vscode-pylance --force
+call "%CODE_BIN%" --install-extension KevinRose.vsc-python-indent --force
+call "%CODE_BIN%" --install-extension ms-toolsai.jupyter --force
+call "%CODE_BIN%" --install-extension ms-toolsai.jupyter-keymap --force
+call "%CODE_BIN%" --install-extension ms-toolsai.jupyter-renderers --force
+call "%CODE_BIN%" --install-extension ms-toolsai.vscode-jupyter-slideshow --force
+call "%CODE_BIN%" --install-extension ms-toolsai.vscode-jupyter-cell-tags --force
+call "%CODE_BIN%" --install-extension MS-CEINTL.vscode-language-pack-ru --force
+call "%CODE_BIN%" --install-extension ms-vscode.hexeditor --force
 
-Write-Host "Скачивание LibreOffice..."
-Invoke-WebRequest -Uri $LibreOfficeUrl -OutFile $LibreOfficeMsi
+echo.
+echo === ПРОВЕРКА ===
+"C:\Program Files\Python310\python.exe" --version
+"C:\Program Files\Python310\python.exe" -c "import numpy, pandas, sklearn, matplotlib, seaborn, tqdm, catboost, xgboost, lightgbm, ipykernel; print('VSE BIBLIOTEKI: OK')"
 
-Write-Host "`n=== 2. Установка программ ===" -ForegroundColor Cyan
-
-Write-Host "Установка Python 3.10..."
-Start-Process -FilePath $PythonExe -ArgumentList "/quiet InstallAllUsers=1 PrependPath=1 Include_test=0" -Wait
-
-Write-Host "Установка VS Code..."
-Start-Process -FilePath $VSCodeExe -ArgumentList "/VERYSILENT /NORESTART /MERGETASKS=!runcode,addcontextmenufiles,addcontextmenufolders,associatewithfiles,addtopath" -Wait
-
-Write-Host "Установка LibreOffice..."
-Start-Process -FilePath "msiexec.exe" -ArgumentList "/i `"$LibreOfficeMsi`" /qn /norestart" -Wait
-
-# Обновляем переменную PATH в текущей сессии PowerShell, чтобы сразу видеть python и code
-$env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
-
-Write-Host "`n=== 3. Установка библиотек Python ===" -ForegroundColor Cyan
-$PipPackages = @(
-    "numpy",
-    "pandas",
-    "scikit-learn",
-    "matplotlib",
-    "seaborn",
-    "tqdm",
-    "catboost",
-    "xgboost",
-    "lightgbm",
-    "ipykernel"
-)
-
-python -m pip install --upgrade pip
-python -m pip install $PipPackages
-
-Write-Host "`n=== 4. Установка расширений VS Code ===" -ForegroundColor Cyan
-$VSCodeBin = "$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd"
-$Extensions = @(
-    "ms-python.python",
-    "ms-python.vscode-pylance",
-    "KevinRose.vsc-python-indent",
-    "ms-toolsai.jupyter",
-    "ms-toolsai.jupyter-keymap",
-    "ms-toolsai.jupyter-renderers",
-    "ms-toolsai.vscode-jupyter-slideshow",
-    "ms-toolsai.vscode-jupyter-cell-tags",
-    "MS-CEINTL.vscode-language-pack-ru",
-    "ms-vscode.hexeditor"
-)
-
-if (Test-Path $VSCodeBin) {
-    foreach ($ext in $Extensions) {
-        Write-Host "Установка расширения: $ext"
-        & $VSCodeBin --install-extension $ext --force
-    }
-} else {
-    Write-Host "Ошибка: не найден исполняемый файл VS Code ($VSCodeBin)" -ForegroundColor Red
-}
-
-Write-Host "`n=== 5. Проверка установки (по регламенту) ===" -ForegroundColor Yellow
-python --version
-python -c "import numpy, pandas, sklearn, matplotlib, seaborn, tqdm; print('Блок 1 библиотек: OK')"
-python -c "import catboost, xgboost, lightgbm, ipykernel; print('Блок 2 библиотек: OK')"
-
-# Очистка временных файлов
-Remove-Item -Recurse -Force $TempDir
-Write-Host "`nГотово! Все компоненты установлены." -ForegroundColor Green
+echo.
+echo Установка завершена! Нажмите любую клавишу для выхода.
+pause > nul
